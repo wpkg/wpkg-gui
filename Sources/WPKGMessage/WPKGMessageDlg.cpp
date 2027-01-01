@@ -191,7 +191,9 @@ void CWPKGMessageDlg::ReadLogonMessages(void)
 		m_strMessage2 = secret.m_strMessage2;
 
 		m_logoImage.Destroy();
-		m_logoImage.Load(CSettings::GetLogoPath());
+		CString logoPath = CSettings::GetLogoPath();
+		if (!logoPath.IsEmpty())
+			m_logoImage.Load(logoPath);
 		MoveCtrl();
 		
 		SetWindowText(secret.m_strMessageTitle);

@@ -123,16 +123,21 @@ CXmlSettings::~CXmlSettings(void)
 
 void CXmlSettings::CreateInstance(void)
 {
-	HRESULT hr = m_plDomDocument.CreateInstance(MSXML::CLSID_DOMDocument);
+#if _MSC_VER >= 1910
+	HRESULT hr = m_plDomDocument.CreateInstance(WpkgMsxml::CLSID_DOMDocument60);
+#else
+	HRESULT hr = m_plDomDocument.CreateInstance(WpkgMsxml::CLSID_DOMDocument);
+#endif
 	if (FAILED(hr))
 		throw _com_error(hr);
+
+	m_plDomDocument->async = VARIANT_FALSE;
 }
 
 void CXmlSettings::GetParameter(CString paramName, CString& paramValue)
 {
-	_bstr_t bstrParamName;
-	bstrParamName = paramName.AllocSysString();
-	MSXML::IXMLDOMNodePtr node = m_plDomDocument->selectSingleNode(bstrParamName);
+	_bstr_t bstrParamName((LPCTSTR)paramName);
+	WpkgMsxml::IXMLDOMNodePtr node = m_plDomDocument->selectSingleNode(bstrParamName);
 	if(node!=NULL)
 	{
 		CString str((char*)node->text);
@@ -143,8 +148,7 @@ void CXmlSettings::GetParameter(CString paramName, CString& paramValue)
 
 void CXmlSettings::GetParameterList(CString paramName, int& count)
 {
-	_bstr_t bstrParamName;
-	bstrParamName = paramName.AllocSysString();
+	_bstr_t bstrParamName((LPCTSTR)paramName);
 	
 	m_pNodeList = m_plDomDocument->selectNodes(bstrParamName);
 	if(m_pNodeList!=NULL)
@@ -155,7 +159,7 @@ void CXmlSettings::GetParameterList(CString paramName, int& count)
 
 void CXmlSettings::GetParameter(int index, CString& paramName, CString& paramValue)
 {
-	MSXML::IXMLDOMNodePtr pChild = m_pNodeList->item[index];
+	WpkgMsxml::IXMLDOMNodePtr pChild = m_pNodeList->item[index];
 
 	paramName = (char*)pChild->attributes->item[0]->text;
 	paramValue = (char*)pChild->text;
@@ -163,8 +167,7 @@ void CXmlSettings::GetParameter(int index, CString& paramName, CString& paramVal
 
 void CXmlSettings::LoadXml(CString xml)
 {
-	//IXMLDOMProcessingInstructionPtr x;
-	m_plDomDocument->loadXML(xml.AllocSysString());
+	m_plDomDocument->loadXML(_bstr_t((LPCTSTR)xml));
 }
 
 CString CXmlSettings::GetXml()
@@ -175,61 +178,52 @@ CString CXmlSettings::GetXml()
 
 void CXmlSettings::Load(CString fileName)
 {
-	//IXMLDOMProcessingInstructionPtr x;
-
-	variant_t vResult;
-	_bstr_t bstrFileName;
-	bstrFileName = fileName.AllocSysString();
-	vResult = m_plDomDocument->load(bstrFileName);
-
-	if(vResult.boolVal == FALSE)
+	_variant_t source((LPCTSTR)fileName);
+	if (m_plDomDocument->load(source) == VARIANT_FALSE)
 	{
 		_bstr_t lastErrorInfo = m_plDomDocument->parseError->reason;
 		CString str;
 		CString err(lastErrorInfo.GetBSTR());
-		str.Format("Invalid configuration file.: %s",err);
+		str.Format("Invalid configuration file.: %s", (LPCTSTR)err);
 		CExceptionEx::ThrowError(str);
 	}
 }
 
 void CXmlSettings::Save(CString fileName)
 {
-	
-	_bstr_t bstrFileName = fileName.AllocSysString();
-	m_plDomDocument->save(bstrFileName);
-	
+	m_plDomDocument->save(_variant_t((LPCTSTR)fileName));
 }
 
 void CXmlSettings::Init()
 {
 	_bstr_t bstrConfiguration=(_bstr_t)(LPCTSTR)"configuration";
-	MSXML::IXMLDOMProcessingInstructionPtr pi = m_plDomDocument->createProcessingInstruction("xml", "version=\"1.0\" encoding=\"UTF-8\"");
+	WpkgMsxml::IXMLDOMProcessingInstructionPtr pi = m_plDomDocument->createProcessingInstruction("xml", "version=\"1.0\" encoding=\"UTF-8\"");
 	m_plDomDocument->appendChild(pi); 
-	MSXML::IXMLDOMElementPtr pElement = m_plDomDocument->createElement(bstrConfiguration);
+	WpkgMsxml::IXMLDOMElementPtr pElement = m_plDomDocument->createElement(bstrConfiguration);
 	m_pConfigurationNode = m_plDomDocument->appendChild(pElement);
 }
 
 void CXmlSettings::WriteParameter(CString paramName, CString paramValue)
 {
-	MSXML::IXMLDOMNodePtr pNode;
-	MSXML::IXMLDOMElementPtr pElement;
+	WpkgMsxml::IXMLDOMNodePtr pNode;
+	WpkgMsxml::IXMLDOMElementPtr pElement;
 
 	_bstr_t bstrParamName=(_bstr_t)(LPCTSTR)paramName;
 	pElement = m_plDomDocument->createElement(bstrParamName);
 	pNode = m_pConfigurationNode->appendChild(pElement);
 
 	_bstr_t bstrParamValue=(_bstr_t)(LPCTSTR)paramValue;
-	MSXML::IXMLDOMTextPtr pText = m_plDomDocument->createTextNode(bstrParamValue);
+	WpkgMsxml::IXMLDOMTextPtr pText = m_plDomDocument->createTextNode(bstrParamValue);
 	pNode->appendChild(pText);
 
 }
 
 void CXmlSettings::WriteParameterEx(CString paramName, CString paramValue)
 {
-	MSXML::IXMLDOMNodePtr pNode;
-	MSXML::IXMLDOMElementPtr pElement;
-	MSXML::IXMLDOMAttributePtr pNewAttr;
-	MSXML::IXMLDOMTextPtr pText;
+	WpkgMsxml::IXMLDOMNodePtr pNode;
+	WpkgMsxml::IXMLDOMElementPtr pElement;
+	WpkgMsxml::IXMLDOMAttributePtr pNewAttr;
+	WpkgMsxml::IXMLDOMTextPtr pText;
 
 	_bstr_t bstrNode = (_bstr_t)(LPCTSTR)"script-variable";
 	pElement = m_plDomDocument->createElement(bstrNode);

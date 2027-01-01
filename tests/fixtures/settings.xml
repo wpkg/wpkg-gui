@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <file>demo &amp; test\wpkg.js</file>
+  <net-use-machine-account>yes</net-use-machine-account>
+  <script-variable name="SITE">A &amp; B</script-variable>
+  <script-variable name="GROUP">QA</script-variable>
+  <parameters>/synchronize /quiet</parameters>
+  <silent>NO</silent>
+  <priority>above-normal</priority>
+  <logon-delay>5</logon-delay>
+  <server-connecting-timeout>17</server-connecting-timeout>
+</configuration>

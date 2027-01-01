@@ -12,22 +12,34 @@ CSettings::~CSettings(void)
 CString CSettings::GetAppPath(void)
 {
 	CRegKey key;
-	char value[1024];
-	DWORD size = 1024;
-	key.Open(HKEY_LOCAL_MACHINE,"SOFTWARE\\WPKG.ORG\\Settings",KEY_READ);
-	key.QueryValue(value,"Path",&size);
-	key.Close();
+	if (key.Open(HKEY_LOCAL_MACHINE, "SOFTWARE\\WPKG.ORG\\Settings", KEY_QUERY_VALUE) != ERROR_SUCCESS)
+		return CString();
+
+	char value[1024] = {};
+	ULONG size = _countof(value);
+	if (key.QueryStringValue("Path", value, &size) != ERROR_SUCCESS ||
+		size == 0 || size > _countof(value) || value[size - 1] != '\0')
+		return CString();
 
 	return CString(value);
 }
 
+static CString GetAppFilePath(LPCTSTR fileName)
+{
+	CString path = CSettings::GetAppPath();
+	if (path.IsEmpty())
+		return path;
+
+	if (path.Right(1) != '\\')
+		path += '\\';
+	return path + fileName;
+}
+
 void CSettings::LoadMachines(CString& strMachines)
 {
-	CString str = GetAppPath();
-
-	if(str.Right(1)!='\\')
-		str+='\\';
-	str += "machines.txt";
+	CString str = GetAppFilePath("machines.txt");
+	if (str.IsEmpty())
+		return;
 	CStdioFile f;
 	if(f.Open(str,CFile::modeRead|CFile::typeText))
 	{
@@ -41,11 +53,9 @@ void CSettings::LoadMachines(CString& strMachines)
 
 void CSettings::SaveMachines(CString strMachines)
 {
-	CString str = GetAppPath();
-
-	if(str.Right(1)!='\\')
-		str+='\\';
-	str += "machines.txt";
+	CString str = GetAppFilePath("machines.txt");
+	if (str.IsEmpty())
+		return;
 	CStdioFile f;
 	if(f.Open(str,CFile::modeCreate|CFile::modeWrite|CFile::typeText))
 	{
@@ -59,11 +69,9 @@ void CSettings::SaveMachines(CString strMachines)
 
 void CSettings::SaveLogo(CString strLogo)
 {
-	CString str = GetAppPath();
-
-	if(str.Right(1)!='\\')
-		str+='\\';
-	str += "WPKGMessageLogo.png";
+	CString str = GetLogoPath();
+	if (str.IsEmpty())
+		return;
 
 	if(strLogo.IsEmpty())
 	{
@@ -88,11 +96,5 @@ void CSettings::SaveLogo(CString strLogo)
 
 CString CSettings::GetLogoPath()
 {
-	CString str = GetAppPath();
-
-	if(str.Right(1)!='\\')
-		str+='\\';
-	str += "WPKGMessageLogo.png";
-
-	return str;
+	return GetAppFilePath("WPKGMessageLogo.png");
 }
