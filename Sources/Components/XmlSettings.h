@@ -1,6 +1,11 @@
 #pragma once
 
-#import <msxml.dll> named_guids
+#if _MSC_VER >= 1910
+#import <msxml6.dll> named_guids rename_namespace("WpkgMsxml")
+#else
+// Preserve the original Visual Studio 2008 project path.
+#import <msxml.dll> named_guids rename_namespace("WpkgMsxml")
+#endif
 
 class CXmlSettings
 {
@@ -11,9 +16,9 @@ public:
 	CXmlSettings(void);
 	virtual ~CXmlSettings(void);
 private:
-	MSXML::IXMLDOMDocumentPtr m_plDomDocument;
-	MSXML::IXMLDOMNodeListPtr m_pNodeList;
-	MSXML::IXMLDOMNodePtr m_pConfigurationNode;
+	WpkgMsxml::IXMLDOMDocumentPtr m_plDomDocument;
+	WpkgMsxml::IXMLDOMNodeListPtr m_pNodeList;
+	WpkgMsxml::IXMLDOMNodePtr m_pConfigurationNode;
 public:
 	void LoadXml(CString xml);
 	CString GetXml();

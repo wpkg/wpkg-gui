@@ -1,0 +1,68 @@
+name: Windows build and tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Lint GitHub Actions workflow
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+      - name: Install cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cppcheck
+      - name: Lint C++ settings sources
+        run: sh tests/lint-cpp.sh
+      - name: Check legacy target-version defaults
+        run: python3 -B -m unittest discover -s tests -v
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, Win32]
+    defaults:
+      run:
+        shell: powershell
+    env:
+      WPKG_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify the runner has VS 2022 and ATL/MFC
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -version '[17.0,18.0)' `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Component.VC.ATLMFC `
+            -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'VS 2022 with MSVC and ATL/MFC is required.' }
+          Write-Host "Visual Studio: $vs"
+      - name: Configure Visual Studio 2022
+        run: cmake -S . -B build -G 'Visual Studio 17 2022' -A $env:WPKG_ARCH -DBUILD_TESTING=ON -DWPKG_TEST_UNCONFIGURED=ON
+      - name: Build all native targets
+        run: cmake --build build --config Release --parallel 2
+      - name: Run Windows tests
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+      - name: Smoke-test the newly built WPKGInst
+        run: |
+          $exe = (Resolve-Path -LiteralPath 'build/bin/Release/WPKGInst.exe').ProviderPath
+          $screenshot = Join-Path $env:RUNNER_TEMP "wpkginst-$env:WPKG_ARCH.png"
+          & ./tests/smoke-gui.ps1 -Exe $exe -Screenshot $screenshot
+      - name: Upload GUI screenshot
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: wpkginst-smoke-${{ matrix.arch }}
+          path: ${{ runner.temp }}/wpkginst-${{ matrix.arch }}.png
+          if-no-files-found: error
+          retention-days: 3
