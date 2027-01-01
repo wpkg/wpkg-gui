@@ -135,7 +135,7 @@ BOOL CWpkgInstApp::InitInstance()
 			char buffer[1024];
 			e->GetErrorMessage(buffer,1024);
 			e->Delete();
-			printf(buffer);
+			printf("%s", buffer);
 			m_iCodeReturned = 2;
 			return FALSE;
 		}

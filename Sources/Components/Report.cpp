@@ -82,9 +82,10 @@ BOOL CReport::AddInfo(CString text,...)
 		str.FormatV( text, argList );
 		va_end( argList );
 
-		result.Format("%s%s%s\n",t.Format("%Y-%m-%d %H:%M:%S"),m_strPointerString,str);
+		result.Format("%s%s%s\n", t.Format("%Y-%m-%d %H:%M:%S").GetString(),
+			m_strPointerString.GetString(), str.GetString());
 
-		printf("%s\n",result);
+		printf("%s\n", result.GetString());
 
 		WriteString(result);
 		if(m_bFlush)

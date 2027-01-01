@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Lint GitHub Actions workflow
@@ -25,19 +25,25 @@ jobs:
         run: python3 -B -m unittest discover -s tests -v
 
   windows:
+    name: Windows (${{ matrix.arch }}, ${{ matrix.toolset }})
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.toolset == 'v141' && 45 || 20 }}
     strategy:
       fail-fast: false
       matrix:
         arch: [x64, Win32]
+        toolset: [v143]
+        include:
+          - arch: x64
+            toolset: v141
     defaults:
       run:
         shell: powershell
     env:
       WPKG_ARCH: ${{ matrix.arch }}
+      WPKG_TOOLSET: ${{ matrix.toolset }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Verify the runner has VS 2022 and ATL/MFC
@@ -48,8 +54,32 @@ jobs:
             -property installationPath
           if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'VS 2022 with MSVC and ATL/MFC is required.' }
           Write-Host "Visual Studio: $vs"
+          "WPKG_VS_PATH=$vs" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Install VS 2017 toolset, ATL and MFC
+        if: matrix.toolset == 'v141'
+        run: |
+          $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
+          $setup = Join-Path $installer 'setup.exe'
+          $components = @(
+            'Microsoft.VisualStudio.Component.VC.v141.x86.x64'
+            'Microsoft.VisualStudio.Component.VC.v141.ATL'
+            'Microsoft.VisualStudio.Component.VC.v141.MFC'
+          )
+          $arguments = 'modify --installPath "{0}" --quiet --norestart --nocache' -f $env:WPKG_VS_PATH
+          foreach ($component in $components) { $arguments += " --add $component" }
+          $process = Start-Process -FilePath $setup -ArgumentList $arguments -Wait -PassThru
+          if ($process.ExitCode -notin @(0, 3010)) { throw "Visual Studio Installer exited with code $($process.ExitCode)." }
+          if ($process.ExitCode -eq 3010) { Write-Warning 'Visual Studio Installer reported a pending reboot.' }
+
+          $vswhere = Join-Path $installer 'vswhere.exe'
+          $registered = & $vswhere -products '*' -version '[17.0,18.0)' -requires @components -property installationPath
+          if ($LASTEXITCODE -ne 0 -or $registered -notcontains $env:WPKG_VS_PATH) {
+            throw 'The v141 compiler, ATL, and MFC were not registered on the selected Visual Studio instance.'
+          }
       - name: Configure Visual Studio 2022
-        run: cmake -S . -B build -G 'Visual Studio 17 2022' -A $env:WPKG_ARCH -DBUILD_TESTING=ON -DWPKG_TEST_UNCONFIGURED=ON
+        run: |
+          cmake -S . -B build -G 'Visual Studio 17 2022' -A $env:WPKG_ARCH -T $env:WPKG_TOOLSET `
+            "-DCMAKE_GENERATOR_INSTANCE=$env:WPKG_VS_PATH" -DBUILD_TESTING=ON -DWPKG_TEST_UNCONFIGURED=ON
       - name: Build all native targets
         run: cmake --build build --config Release --parallel 2
       - name: Run Windows tests
@@ -57,12 +87,12 @@ jobs:
       - name: Smoke-test the newly built WPKGInst
         run: |
           $exe = (Resolve-Path -LiteralPath 'build/bin/Release/WPKGInst.exe').ProviderPath
-          $screenshot = Join-Path $env:RUNNER_TEMP "wpkginst-$env:WPKG_ARCH.png"
+          $screenshot = Join-Path $env:RUNNER_TEMP "wpkginst-$env:WPKG_ARCH-$env:WPKG_TOOLSET.png"
           & ./tests/smoke-gui.ps1 -Exe $exe -Screenshot $screenshot
       - name: Upload GUI screenshot
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wpkginst-smoke-${{ matrix.arch }}
-          path: ${{ runner.temp }}/wpkginst-${{ matrix.arch }}.png
+          name: wpkginst-smoke-${{ matrix.arch }}-${{ matrix.toolset }}
+          path: ${{ runner.temp }}/wpkginst-${{ matrix.arch }}-${{ matrix.toolset }}.png
           if-no-files-found: error
           retention-days: 3

@@ -78,16 +78,16 @@ this check.
 
 ## CI and lint
 
-GitHub Actions runs on every push and pull request. The `windows-2022` matrix
-uses VS 2022 with ATL/MFC for x64 and Win32. The
-[Windows Server 2022 image](https://github.com/actions/runner-images/blob/main/images/windows/Windows2022-Readme.md)
-and [Windows Server 2025 image](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md)
-both list the VS 2022 ATL/MFC component; the workflow checks for it explicitly
-and uses the former. It runs CTest and the GUI smoke script, then uploads only
-the per-architecture PNG for three days. VS 2017 is a separate local build,
-not a toolchain installed by the workflow.
+GitHub Actions runs on every push and pull request. The
+[`windows-2022` runner](https://github.com/actions/runner-images/blob/main/images/windows/Windows2022-Readme.md)
+builds Win32 and x64 with v143 (VS 2022), plus x64 with the v141 (VS 2017)
+compiler, ATL and MFC. The v141 job adds those components to the runner's
+VS 2022 installation and selects them with `-T v141`. It tests the VS 2017
+toolset, not the VS 2017 IDE or the CMake VS 2017 generator.
 
-Run the linters and portable legacy-target regression test from the repo root:
+Each combination runs CTest and the GUI smoke script and uploads only its PNG
+for three days. The Ubuntu job runs actionlint, cppcheck, and the portable
+legacy-target regression test. Run the same checks from the repo root:
 
 ```sh
 go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
